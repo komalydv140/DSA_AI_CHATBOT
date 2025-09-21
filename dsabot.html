@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DSA Instructor</title>
+    <style>
+        :root {
+            --background-color: #121212;
+            --surface-color: #1E1E1E;
+            --primary-text-color: #E0E0E0;
+            --secondary-text-color: #B0B0B0;
+            --accent-color: #6200EE;
+            --accent-color-hover: #3700B3;
+            --error-color: #CF6679;
+        }
+
+        body {
+            background-color: var(--background-color);
+            color: var(--primary-text-color);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .chat-container {
+            width: 80%;
+            max-width: 800px;
+            height: 90vh;
+            background-color: var(--surface-color);
+            border-radius: 15px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .chat-header {
+            background-color: var(--accent-color);
+            color: white;
+            padding: 20px;
+            text-align: center;
+            font-size: 1.5em;
+            font-weight: bold;
+        }
+
+        .chat-messages {
+            flex-grow: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .message {
+            padding: 15px;
+            border-radius: 10px;
+            max-width: 70%;
+            word-wrap: break-word;
+        }
+
+        .user-message {
+            background-color: var(--accent-color);
+            color: white;
+            align-self: flex-end;
+        }
+
+        .bot-message {
+            background-color: #333333;
+            color: var(--primary-text-color);
+            align-self: flex-start;
+        }
+        
+        .bot-message.rude {
+            background-color: var(--error-color);
+            color: black;
+        }
+
+        .chat-input {
+            display: flex;
+            padding: 20px;
+            border-top: 1px solid #333;
+        }
+
+        #userInput {
+            flex-grow: 1;
+            padding: 10px;
+            border: 1px solid #444;
+            border-radius: 5px;
+            background-color: #2E2E2E;
+            color: var(--primary-text-color);
+            font-size: 1em;
+        }
+
+        #sendButton {
+            background-color: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin-left: 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1em;
+            transition: background-color 0.3s;
+        }
+
+        #sendButton:hover {
+            background-color: var(--accent-color-hover);
+        }
+    </style>
+</head>
+<body>
+    <div class="chat-container">
+        <div class="chat-header">
+            Data Structures & Algorithms Instructor
+        </div>
+        <div class="chat-messages" id="chatMessages">
+            <div class="message bot-message">Hello! Ask me anything about Data Structures and Algorithms.</div>
+        </div>
+        <div class="chat-input">
+            <input type="text" id="userInput" placeholder="Type your message...">
+            <button id="sendButton">Send</button>
+        </div>
+    </div>
+
+    <script>
+        const apiKey = "AIzaSyBFaR45CQaKWmfjFqIkkDWpm1DHY2nXQxs"; // Replace with your actual API key
+        const chatMessages = document.getElementById('chatMessages');
+        const userInput = document.getElementById('userInput');
+        const sendButton = document.getElementById('sendButton');
+
+        async function getBotResponse(userMessage) {
+            const apiUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" + apiKey;
+
+            const requestBody = {
+                "contents": [{
+                    "parts": [{
+                        "text": userMessage
+                    }]
+                }],
+                "system_instruction": {
+                    "parts": [{
+                        "text": `You are a Data structure and Algorithm Instructor. You will only reply to the problem related to 
+      Data structure and Algorithm. You have to solve query of user in simplest way
+      If user ask any question which is not related to Data structure and Algorithm, reply him rudely
+      Example: If user ask, How are you
+      You will reply: You dumb ask me some sensible question, like this message you can reply anything more rudely
+      
+      You have to reply him rudely if question is not related to Data structure and Algorithm.
+      Else reply him politely with simple explanation`
+                    }]
+                }
+            };
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(requestBody)
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    console.error('API Error:', errorData);
+                    return "Error: Could not get a response from the API.";
+                }
+
+                const data = await response.json();
+                return data.candidates[0].content.parts[0].text;
+            } catch (error) {
+                console.error('Fetch Error:', error);
+                return "Error: There was a problem fetching the response.";
+            }
+        }
+
+        function addMessage(message, sender) {
+            const messageElement = document.createElement('div');
+            messageElement.classList.add('message', sender === 'user' ? 'user-message' : 'bot-message');
+            
+            // Basic check for rude keywords to apply styling
+            const rudeKeywords = ['dumb', 'stupid', 'idiot', 'sensible question', 'waste my time'];
+            const isRude = rudeKeywords.some(keyword => message.toLowerCase().includes(keyword));
+
+            if (sender === 'bot' && isRude) {
+                messageElement.classList.add('rude');
+            }
+
+            messageElement.innerText = message;
+            chatMessages.appendChild(messageElement);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        async function handleUserInput() {
+            const userMessage = userInput.value.trim();
+            if (userMessage === '') return;
+
+            addMessage(userMessage, 'user');
+            userInput.value = '';
+
+            const botMessage = await getBotResponse(userMessage);
+            addMessage(botMessage, 'bot');
+        }
+
+        sendButton.addEventListener('click', handleUserInput);
+        userInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                handleUserInput();
+            }
+        });
+    </script>
+</body>
+</html>
